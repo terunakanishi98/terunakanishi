@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Ballot | Singpass</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red:       #F4333D;
+      --red-dark:  #c0262f;
+      --red-light: #fff0f0;
+      --bg:        #F5F5F7;
+      --white:     #ffffff;
+      --text:      #1a1a1a;
+      --muted:     #5a5a5a;
+      --border:    #d9d9d9;
+      --success:   #0a8217;
+      --success-bg:#e6f5e8;
+      --warning:   #f59e0b;
+      --shadow:    rgba(0,0,0,0.08);
+      --blue:      #1565c0;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ─── SGDS MASTHEAD ─────────────────────────────── */
+    .sgds-masthead {
+      background: #f0f0f0;
+      border-bottom: 1px solid #d9d9d9;
+      font-size: 12px;
+    }
+
+    .masthead-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .masthead-row img { width: 22px; }
+
+    .masthead-row span {
+      font-weight: 500;
+      color: #333;
+      font-size: 12px;
+    }
+
+    .masthead-row .chevron {
+      margin-left: 4px;
+      font-size: 10px;
+      color: #555;
+      transition: transform 0.25s;
+    }
+
+    .masthead-row.open .chevron { transform: rotate(180deg); }
+
+    .masthead-expand {
+      display: none;
+      background: #fff;
+      border-top: 1px solid #ddd;
+      padding: 14px 20px 18px;
+    }
+
+    .masthead-expand.open { display: flex; gap: 40px; flex-wrap: wrap; }
+
+    .masthead-tip { display: flex; align-items: flex-start; gap: 10px; max-width: 300px; }
+
+    .masthead-tip .tip-icon {
+      font-size: 20px;
+      margin-top: 2px;
+    }
+
+    .masthead-tip .tip-text strong { display: block; font-size: 12px; margin-bottom: 3px; }
+    .masthead-tip .tip-text span { font-size: 11px; color: #555; line-height: 1.5; }
+
+    /* ─── HEADER ────────────────────────────────────── */
+    .site-header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: 0 2px 8px var(--shadow);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      background: var(--red);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-name { font-weight: 700; font-size: 17px; color: var(--text); }
+    .brand-name span { color: var(--red); }
+
+    .brand-module {
+      font-size: 12px;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+      padding-left: 12px;
+      margin-left: 12px;
+    }
+
+    .header-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .user-avatar {
+      width: 34px;
+      height: 34px;
+      background: var(--red-light);
+      border: 2px solid var(--red);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--red);
+      font-size: 12px;
+    }
+
+    .user-name { font-weight: 600; font-size: 13px; }
+    .user-status { font-size: 11px; color: var(--success); display: flex; align-items: center; gap: 4px; }
+    .dot-green { width: 6px; height: 6px; background: var(--success); border-radius: 50%; display: inline-block; }
+
+    .btn-logout {
+      font-size: 12px;
+      padding: 6px 14px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--muted);
+      cursor: pointer;
+      background: white;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+    /* ─── MAIN ──────────────────────────────────────── */
+    main { flex: 1; padding: 32px 20px 60px; max-width: 1200px; margin: 0 auto; width: 100%; }
+
+    /* ─── PAGE TRANSITIONS ──────────────────────────── */
+    .page { display: none; animation: fadeIn 0.35s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ─── CARDS ─────────────────────────────────────── */
+    .card {
+      background: var(--white);
+      border-radius: 12px;
+      box-shadow: 0 1px 4px var(--shadow);
+      border: 1px solid #e8e8e8;
+      overflow: hidden;
+    }
+
+    .card-body { padding: 24px; }
+
+    .card-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-title { font-weight: 600; font-size: 14px; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+
+    /* ─── IDENTITY CARD ─────────────────────────────── */
+    .id-card {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      border-radius: 16px;
+      padding: 28px;
+      color: white;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .id-card::before {
+      content: '';
+      position: absolute;
+      top: -30px; right: -30px;
+      width: 160px; height: 160px;
+      border-radius: 50%;
+      background: rgba(244,51,61,0.15);
+    }
+
+    .id-card::after {
+      content: '';
+      position: absolute;
+      bottom: -40px; left: 40px;
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.04);
+    }
+
+    .id-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .id-card-brand { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
+    .id-card-logo { font-weight: 700; font-size: 13px; }
+    .id-card-logo span { color: #F4333D; }
+
+    .verified-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(10,130,23,0.25);
+      border: 1px solid rgba(10,130,23,0.4);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: #5edc6e;
+    }
+
+    .id-card-name { font-size: 22px; font-weight: 700; letter-spacing: 0.02em; margin-bottom: 4px; }
+    .id-card-nric { font-size: 13px; opacity: 0.7; font-family: monospace; letter-spacing: 0.08em; margin-bottom: 20px; }
+
+    .id-card-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .id-field label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.55; display: block; margin-bottom: 4px; }
+    .id-field p { font-size: 13px; font-weight: 500; }
+
+    .id-card-footer {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      opacity: 0.5;
+    }
+
+    /* ─── ELECTION INFO BAR ──────────────────────────── */
+    .election-bar {
+      background: linear-gradient(90deg, #1565c0, #1976d2);
+      border-radius: 10px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: white;
+    }
+
+    .election-bar .election-icon { font-size: 24px; }
+
+    .election-bar .el-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.75; margin-bottom: 2px; }
+    .election-bar .el-value { font-weight: 600; font-size: 14px; }
+
+    .election-bar .el-sep { width: 1px; background: rgba(255,255,255,0.2); align-self: stretch; }
+
+    /* ─── STATUS BADGE ──────────────────────────────── */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-badge.pending {
+      background: #fff8e1;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+    }
+
+    .status-badge.submitted {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid #86efac;
+    }
+
+    /* ─── BUTTONS ────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 28px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 2px solid transparent;
+      text-decoration: none;
+      letter-spacing: 0.01em;
+    }
+
+    .btn-primary {
+      background: var(--red);
+      color: white;
+      box-shadow: 0 4px 14px rgba(244,51,61,0.35);
+    }
+
+    .btn-primary:hover { background: var(--red-dark); box-shadow: 0 6px 18px rgba(244,51,61,0.45); transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-outline {
+      background: transparent;
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .btn-outline:hover { background: var(--red-light); }
+
+    .btn-secondary {
+      background: white;
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover { border-color: #aaa; }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+      box-shadow: 0 4px 14px rgba(10,130,23,0.3);
+    }
+
+    .btn-lg { padding: 16px 36px; font-size: 16px; border-radius: 8px; width: 100%; }
+
+    /* ─── ACTION TILES ──────────────────────────────── */
+    .action-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    .action-tile {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: left;
+      font-family: inherit;
+    }
+
+    .action-tile:hover { border-color: var(--red); box-shadow: 0 4px 12px rgba(244,51,61,0.12); transform: translateY(-2px); }
+
+    .tile-icon { font-size: 26px; margin-bottom: 10px; }
+    .tile-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .tile-desc { font-size: 12px; color: var(--muted); }
+
+    /* ─── MAP SECTION ───────────────────────────────── */
+    .map-section {
+      display: none;
+      margin-top: 16px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .map-section.open { display: block; }
+
+    #pollingMap { height: 320px; border-radius: 10px; z-index: 1; }
+
+    .map-info {
+      background: #e8f0fe;
+      border-left: 3px solid var(--blue);
+      padding: 12px 16px;
+      border-radius: 0 6px 6px 0;
+      margin-top: 12px;
+    }
+
+    .map-info strong { font-size: 13px; color: var(--blue); }
+    .map-info p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    /* ─── FAQ ACCORDION ─────────────────────────────── */
+    .faq-item {
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .faq-item:last-child { border-bottom: none; }
+
+    .faq-q {
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 16px 0;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+    }
+
+    .faq-q:hover { color: var(--red); }
+
+    .faq-chevron {
+      font-size: 18px;
+      color: var(--muted);
+      transition: transform 0.25s;
+      flex-shrink: 0;
+    }
+
+    .faq-item.open .faq-chevron { transform: rotate(45deg); color: var(--red); }
+
+    .faq-a {
+      display: none;
+      padding: 0 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .faq-item.open .faq-a { display: block; }
+
+    /* ─── PAGE 2: SECURITY ──────────────────────────── */
+    .security-splash {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .splash-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .lock-icon {
+      width: 80px;
+      height: 80px;
+      background: linear-gradient(135deg, #0f3460, #1565c0);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      margin: 0 auto 18px;
+      box-shadow: 0 8px 24px rgba(21,101,192,0.3);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 8px 24px rgba(21,101,192,0.3); }
+      50%       { box-shadow: 0 8px 32px rgba(21,101,192,0.55); }
+    }
+
+    .splash-title { font-size: 26px; font-weight: 700; margin-bottom: 8px; }
+    .splash-sub { color: var(--muted); font-size: 14px; }
+
+    .security-points { display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px; }
+
+    .sec-point {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      background: white;
+      border-radius: 10px;
+      padding: 18px;
+      border: 1px solid var(--border);
+    }
+
+    .sec-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .sec-icon.blue  { background: #e8f0fe; }
+    .sec-icon.green { background: var(--success-bg); }
+    .sec-icon.amber { background: #fff8e1; }
+
+    .sec-point h4 { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+    .sec-point p  { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+    /* Timer */
+    .timer-box {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 24px;
+      color: white;
+    }
+
+    .timer-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.55; margin-bottom: 10px; }
+
+    .timer-digits {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
+      font-size: 40px;
+      font-weight: 700;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 0.05em;
+    }
+
+    .timer-digits span { color: #F4333D; }
+
+    .timer-unit {
+      font-size: 10px;
+      text-transform: uppercase;
+      opacity: 0.45;
+      margin-top: 6px;
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      letter-spacing: 0.05em;
+    }
+
+    .alert-info {
+      background: #e8f0fe;
+      border: 1px solid #90caf9;
+      border-left: 4px solid var(--blue);
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #1565c0;
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+
+    /* ─── PAGE 3: BALLOT ────────────────────────────── */
+    .ballot-header {
+      background: white;
+      border: 2px solid var(--text);
+      border-radius: 4px;
+      padding: 18px 24px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .ballot-header .election-name {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .ballot-header h2 { font-size: 20px; font-weight: 700; margin-bottom: 2px; }
+    .ballot-header p { font-size: 12px; color: var(--muted); }
+
+    .ballot-instruction {
+      background: #fff8e1;
+      border: 1px solid #fcd34d;
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #92400e;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .candidate-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 100px; }
+
+    .candidate-card {
+      background: white;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 0;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .candidate-card:hover { border-color: #aaa; box-shadow: 0 4px 12px var(--shadow); }
+    .candidate-card.selected { border-color: var(--text); border-width: 2px; }
+
+    .candidate-party-bar { width: 8px; align-self: stretch; flex-shrink: 0; }
+
+    .candidate-inner { display: flex; align-items: center; gap: 16px; padding: 18px; flex: 1; }
+
+    .party-logo {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: white;
+      flex-shrink: 0;
+      border: 2px solid rgba(0,0,0,0.1);
+    }
+
+    .candidate-avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: #e0e0e0;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      border: 2px solid #ddd;
+      overflow: hidden;
+    }
+
+    .candidate-info { flex: 1; }
+    .candidate-name { font-weight: 700; font-size: 16px; margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.02em; }
+    .candidate-party-name { font-size: 12px; color: var(--muted); }
+
+    .selection-box {
+      width: 58px;
+      height: 58px;
+      border: 3px solid var(--border);
+      margin-right: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .candidate-card.selected .selection-box {
+      border-color: var(--text);
+      border-width: 3px;
+    }
+
+    .selection-x {
+      font-size: 38px;
+      font-weight: 900;
+      color: var(--text);
+      line-height: 1;
+      display: none;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .candidate-card.selected .selection-x { display: block; }
+
+    /* Sticky submit bar */
+    .sticky-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      border-top: 1px solid var(--border);
+      padding: 16px 20px;
+      z-index: 100;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.1);
+    }
+
+    .sticky-bar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .sticky-selection-label { font-size: 13px; color: var(--muted); }
+    .sticky-selection-value { font-weight: 600; font-size: 15px; color: var(--text); }
+
+    /* ─── PAGE 4: CONFIRMATION ──────────────────────── */
+    .confirmation-wrap {
+      max-width: 620px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .success-icon {
+      width: 90px;
+      height: 90px;
+      background: var(--success-bg);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 44px;
+      margin: 0 auto 24px;
+      animation: popIn 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+    }
+
+    @keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .success-title { font-size: 28px; font-weight: 700; margin-bottom: 8px; color: var(--success); }
+    .success-sub { color: var(--muted); margin-bottom: 32px; font-size: 14px; line-height: 1.7; }
+
+    .audit-receipt {
+      background: #1a1a2e;
+      border-radius: 12px;
+      padding: 24px;
+      color: white;
+      text-align: left;
+      margin-bottom: 24px;
+    }
+
+    .receipt-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.5; margin-bottom: 10px; }
+
+    .receipt-hash {
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      word-break: break-all;
+      line-height: 1.8;
+      color: #a5f3fc;
+    }
+
+    .receipt-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 12px;
+      opacity: 0.55;
+    }
+
+    .copy-btn {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: white;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s;
+    }
+
+    .copy-btn:hover { background: rgba(255,255,255,0.2); }
+    .copy-btn.copied { background: rgba(10,130,23,0.3); border-color: rgba(10,130,23,0.5); }
+
+    .receipt-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .meta-item {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: left;
+    }
+
+    .meta-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 5px; }
+    .meta-value { font-weight: 600; font-size: 14px; }
+
+    /* ─── TOAST ─────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      top: 80px;
+      right: 20px;
+      background: var(--success);
+      color: white;
+      padding: 14px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 500;
+      transform: translateX(200%);
+      transition: transform 0.35s cubic-bezier(0.175,0.885,0.32,1.275);
+    }
+
+    .toast.show { transform: translateX(0); }
+
+    /* ─── PROGRESS BAR ──────────────────────────────── */
+    .progress-steps {
+      display: flex;
+      align-items: center;
+      margin-bottom: 28px;
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      position: relative;
+    }
+
+    .step::before {
+      content: '';
+      position: absolute;
+      top: 14px;
+      left: calc(50% + 14px);
+      right: calc(-50% + 14px);
+      height: 2px;
+      background: var(--border);
+      z-index: 0;
+    }
+
+    .step:last-child::before { display: none; }
+
+    .step.done::before { background: var(--success); }
+
+    .step-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      background: white;
+      z-index: 1;
+      color: var(--muted);
+    }
+
+    .step.active .step-circle { border-color: var(--red); color: var(--red); }
+    .step.done .step-circle { border-color: var(--success); background: var(--success); color: white; }
+    .step-label { font-size: 10px; color: var(--muted); text-align: center; }
+    .step.active .step-label { color: var(--red); font-weight: 600; }
+    .step.done .step-label { color: var(--success); }
+
+    /* ─── SECTION SPACING ───────────────────────────── */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+    .mb-8  { margin-bottom: 8px; }
+    .mb-12 { margin-bottom: 12px; }
+    .mb-16 { margin-bottom: 16px; }
+    .mb-24 { margin-bottom: 24px; }
+    .mb-32 { margin-bottom: 32px; }
+
+    /* ─── FOOTER ────────────────────────────────────── */
+    footer {
+      background: #1a1a1a;
+      color: rgba(255,255,255,0.65);
+      padding: 40px 20px 20px;
+      margin-top: auto;
+    }
+
+    .footer-inner { max-width: 1200px; margin: 0 auto; }
+
+    .footer-gov {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .footer-gov-logo {
+      background: var(--red);
+      color: white;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .footer-gov p { font-size: 12px; }
+    .footer-gov strong { color: white; font-size: 13px; }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .footer-links a {
+      color: rgba(255,255,255,0.6);
+      text-decoration: none;
+      font-size: 12px;
+      transition: color 0.2s;
+    }
+
+    .footer-links a:hover { color: white; }
+
+    .footer-sep { width: 1px; background: rgba(255,255,255,0.15); }
+
+    .footer-bottom {
+      padding-top: 20px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: rgba(255,255,255,0.3);
+    }
+
+    /* ─── DIVIDER ────────────────────────────────────── */
+    hr { border: none; border-top: 1px solid #f0f0f0; margin: 20px 0; }
+  </style>
+</head>
+<body>
+
+<!-- SGDS Masthead -->
+<div class="sgds-masthead">
+  <div class="masthead-row" onclick="toggleMasthead(this)" id="mastheadRow">
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23EF3340'/%3E%3Ctext x='50' y='68' text-anchor='middle' font-size='55' fill='white'%3E🦁%3C/text%3E%3C/svg%3E" alt="Singapore Lion Head">
+    <span>A Singapore Government Agency Website</span>
+    <span class="chevron">▾</span>
+  </div>
+  <div class="masthead-expand" id="mastheadExpand">
+    <div class="masthead-tip">
+      <div class="tip-icon">🔒</div>
+      <div class="tip-text">
+        <strong>Official websites use .gov.sg</strong>
+        <span>A <strong>.gov.sg</strong> website belongs to an official Singapore Government agency.</span>
+      </div>
+    </div>
+    <div class="masthead-tip">
+      <div class="tip-icon">🔐</div>
+      <div class="tip-text">
+        <strong>Secure websites use HTTPS</strong>
+        <span>Look for a lock (🔒) or <strong>https://</strong> to confirm you're on an official government website.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-logo">SP</div>
+      <span class="brand-name">Sing<span>pass</span></span>
+      <span class="brand-module">Digital Ballot</span>
+    </div>
+    <div class="header-user">
+      <div>
+        <div class="user-name">TAN WEE KIAN</div>
+        <div class="user-status"><span class="dot-green"></span> Singpass Verified</div>
+      </div>
+      <div class="user-avatar">TWK</div>
+      <button class="btn-logout" onclick="showPage('p1')">Sign Out</button>
+    </div>
+  </div>
+</header>
+
+<!-- Toast -->
+<div class="toast" id="toast">✅ Vote Submitted Successfully</div>
+
+<!-- ══════════ PAGE 1: DASHBOARD ══════════ -->
+<main>
+<div class="page active" id="p1">
+
+  <!-- Progress -->
+  <div class="progress-steps mb-32">
+    <div class="step active" data-step="1">
+      <div class="step-circle">1</div>
+      <div class="step-label">Dashboard</div>
+    </div>
+    <div class="step" data-step="2">
+      <div class="step-circle">2</div>
+      <div class="step-label">Security Check</div>
+    </div>
+    <div class="step" data-step="3">
+      <div class="step-circle">3</div>
+      <div class="step-label">Cast Vote</div>
+    </div>
+    <div class="step" data-step="4">
+      <div class="step-circle">4</div>
+      <div class="step-label">Confirmation</div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="gap:24px; align-items: start;">
+
+    <!-- LEFT column -->
+    <div>
+      <!-- Identity Card -->
+      <div class="mb-12 section-label">Voter Identity</div>
+      <div class="id-card mb-24">
+        <div class="id-card-header">
+          <div>
+            <div class="id-card-brand">Republic of Singapore</div>
+            <div class="id-card-logo">Sing<span>pass</span> &nbsp;·&nbsp; Digital Ballot</div>
+          </div>
+          <div class="verified-badge">✓ Verified</div>
+        </div>
+        <div class="id-card-name">TAN WEE KIAN</div>
+        <div class="id-card-nric">NRIC: S●●●●●●3A &nbsp;|&nbsp; Singaporean</div>
+        <div class="id-card-grid">
+          <div class="id-field">
+            <label>Registered Voting Area</label>
+            <p>Pasir Ris North</p>
+          </div>
+          <div class="id-field">
+            <label>Polling District</label>
+            <p>PD-42E</p>
+          </div>
+          <div class="id-field">
+            <label>Constituency Type</label>
+            <p>Single Member Constituency</p>
+          </div>
+          <div class="id-field">
+            <label>Voting Status</label>
+            <p id="idCardStatus">Eligible – Pending</p>
+          </div>
+        </div>
+        <div class="id-card-footer">
+          <span>Auth: Singpass Face Verification</span>
+          <span id="idCardStatusBadgeInner">⏳ Ballot Not Yet Cast</span>
+        </div>
+      </div>
+
+      <!-- Election Info -->
+      <div class="mb-12 section-label">Election Information</div>
+      <div class="election-bar mb-24">
+        <div class="election-icon">🗳️</div>
+        <div>
+          <div class="el-label">Election</div>
+          <div class="el-value">16th General Election 2025</div>
+        </div>
+        <div class="el-sep"></div>
+        <div>
+          <div class="el-label">Voting Window</div>
+          <div class="el-value" id="electionDate">8:00 AM – 8:00 PM</div>
+        </div>
+        <div class="el-sep"></div>
+        <div>
+          <div class="el-label">Status</div>
+          <span class="status-badge pending" id="mainStatusBadge">⏳ Pending</span>
+        </div>
+      </div>
+
+      <!-- Main CTA -->
+      <button class="btn btn-primary btn-lg mb-12" id="castBallotBtn" onclick="goToSecurity()">
+        🗳️ &nbsp; Cast Digital Ballot
+      </button>
+      <p style="font-size:12px; color:var(--muted); text-align:center; margin-bottom:24px;">
+        Secured by Singpass &nbsp;·&nbsp; End-to-end encrypted &nbsp;·&nbsp; Anonymous
+      </p>
+    </div>
+
+    <!-- RIGHT column -->
+    <div>
+
+      <!-- Secondary Actions -->
+      <div class="mb-12 section-label">More Options</div>
+      <div class="action-tiles mb-24">
+        <button class="action-tile" onclick="toggleMap()">
+          <div class="tile-icon">📍</div>
+          <div class="tile-title">Find My Polling Station</div>
+          <div class="tile-desc">View your assigned station on the map</div>
+        </button>
+        <button class="action-tile" onclick="toggleFaq()">
+          <div class="tile-icon">❓</div>
+          <div class="tile-title">Help &amp; FAQ</div>
+          <div class="tile-desc">Common questions about digital voting</div>
+        </button>
+      </div>
+
+      <!-- Map Section -->
+      <div class="map-section card mb-24" id="mapSection">
+        <div class="card-header">
+          <span class="card-title">📍 Your Polling Station</span>
+          <button onclick="toggleMap()" style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--muted)">×</button>
+        </div>
+        <div class="card-body">
+          <div id="pollingMap"></div>
+          <div class="map-info">
+            <strong>Pasir Ris Primary School</strong>
+            <p>120 Pasir Ris St 11, Singapore 518152 &nbsp;·&nbsp; 8:00 AM – 8:00 PM</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- FAQ Section -->
+      <div class="card" id="faqSection" style="display:none;">
+        <div class="card-header">
+          <span class="card-title">❓ Help &amp; FAQ</span>
+          <button onclick="toggleFaq()" style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--muted)">×</button>
+        </div>
+        <div class="card-body">
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaqItem(this)">
+              Is my digital vote anonymous? <span class="faq-chevron">+</span>
+            </button>
+            <div class="faq-a">Yes. Your identity is cryptographically decoupled from your vote using blind signatures. The Election Commission cannot trace which candidate you voted for.</div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaqItem(this)">
+              Can I change my vote after submitting? <span class="faq-chevron">+</span>
+            </button>
+            <div class="faq-a">Yes. You may vote multiple times digitally — only the <strong>final digital submission</strong> counts. Alternatively, if you vote physically at a polling station, the physical vote takes precedence and overrides all digital submissions.</div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaqItem(this)">
+              What is the transaction hash for? <span class="faq-chevron">+</span>
+            </button>
+            <div class="faq-a">After submitting, you receive a unique transaction hash. You can use this to verify on the public audit ledger that your vote was recorded — without revealing who you voted for.</div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaqItem(this)">
+              What if I experience technical issues? <span class="faq-chevron">+</span>
+            </button>
+            <div class="faq-a">If you face issues, you may vote at your assigned polling station. Physical votes always override digital submissions. Call the Election Commission helpline at 1800-225-5353.</div>
+          </div>
+          <hr>
+          <button class="btn btn-outline" style="width:100%; margin-top:8px;">📞 &nbsp; Contact Support</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE 2: SECURITY DISCLOSURE ══════════ -->
+<div class="page" id="p2">
+
+  <div class="progress-steps mb-32">
+    <div class="step done" data-step="1"><div class="step-circle">✓</div><div class="step-label">Dashboard</div></div>
+    <div class="step active" data-step="2"><div class="step-circle">2</div><div class="step-label">Security Check</div></div>
+    <div class="step" data-step="3"><div class="step-circle">3</div><div class="step-label">Cast Vote</div></div>
+    <div class="step" data-step="4"><div class="step-circle">4</div><div class="step-label">Confirmation</div></div>
+  </div>
+
+  <div class="security-splash">
+    <div class="splash-header">
+      <div class="lock-icon">🔐</div>
+      <h1 class="splash-title">Secure Session Initialised</h1>
+      <p class="splash-sub">Your connection is encrypted with 256-bit TLS. Please review the following before proceeding.</p>
+    </div>
+
+    <!-- Timer -->
+    <div class="timer-box mb-24">
+      <div class="timer-label">Digital Voting Window Closes In</div>
+      <div class="timer-digits" id="timerDisplay">
+        <span id="timerH">03</span>:<span id="timerM">59</span>:<span id="timerS">42</span>
+      </div>
+      <div class="timer-unit">
+        <span>Hours</span>
+        <span>Minutes</span>
+        <span>Seconds</span>
+      </div>
+    </div>
+
+    <!-- Alert -->
+    <div class="alert-info mb-24">
+      ℹ️ &nbsp;Your Singpass identity has been verified. You are authorised to cast one digital ballot for the <strong>Pasir Ris North SMC</strong> constituency.
+    </div>
+
+    <!-- Security Points -->
+    <div class="security-points">
+      <div class="sec-point">
+        <div class="sec-icon blue">🛡️</div>
+        <div>
+          <h4>Anonymity Guaranteed</h4>
+          <p>Your identity is <strong>decoupled from your vote</strong> via cryptographic blind signatures. The Election Commission cannot link your NRIC to your candidate selection.</p>
+        </div>
+      </div>
+      <div class="sec-point">
+        <div class="sec-icon amber">🔄</div>
+        <div>
+          <h4>The Override Rule</h4>
+          <p>You may submit your digital ballot multiple times within the voting window — <strong>only the final digital submission counts</strong>. A physical vote at the polling station will permanently override all digital submissions.</p>
+        </div>
+      </div>
+      <div class="sec-point">
+        <div class="sec-icon green">⏰</div>
+        <div>
+          <h4>Time Constraint</h4>
+          <p>The digital voting window closes at <strong>8:00 PM today</strong>. All submissions after this time will be rejected. Ensure you submit before the countdown expires.</p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px;">
+      <button class="btn btn-secondary" style="flex:1;" onclick="showPage('p1')">← Back</button>
+      <button class="btn btn-primary" style="flex:2;" onclick="showPage('p3')">
+        I Understand – Proceed to Ballot &nbsp;→
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PAGE 3: DIGITAL BALLOT ══════════ -->
+<div class="page" id="p3">
+
+  <div class="progress-steps mb-32">
+    <div class="step done"><div class="step-circle">✓</div><div class="step-label">Dashboard</div></div>
+    <div class="step done"><div class="step-circle">✓</div><div class="step-label">Security Check</div></div>
+    <div class="step active"><div class="step-circle">3</div><div class="step-label">Cast Vote</div></div>
+    <div class="step"><div class="step-circle">4</div><div class="step-label">Confirmation</div></div>
+  </div>
+
+  <div style="max-width:680px; margin:0 auto;">
+
+    <!-- Ballot Header -->
+    <div class="ballot-header">
+      <div class="election-name">Republic of Singapore — 16th General Election 2025</div>
+      <h2>Pasir Ris North SMC</h2>
+      <p>Single Member Constituency &nbsp;·&nbsp; Official Digital Ballot Paper</p>
+    </div>
+
+    <!-- Instruction -->
+    <div class="ballot-instruction">
+      ✏️ &nbsp;<span>Mark with an <strong>X</strong> in the box opposite the candidate of your choice. Select <strong>one candidate only</strong>.</span>
+    </div>
+
+    <!-- Candidates -->
+    <div class="candidate-list">
+
+      <!-- Candidate 1 -->
+      <div class="candidate-card" onclick="selectCandidate(this, 'Tan Wei Ming', 'National Progress Party')" id="c1">
+        <div class="candidate-party-bar" style="background:#E63946;"></div>
+        <div class="candidate-inner">
+          <div class="party-logo" style="background:#E63946;">NPP</div>
+          <div class="candidate-avatar">👨</div>
+          <div class="candidate-info">
+            <div class="candidate-name">Tan Wei Ming</div>
+            <div class="candidate-party-name">National Progress Party (NPP)</div>
+          </div>
+        </div>
+        <div class="selection-box">
+          <div class="selection-x">✕</div>
+        </div>
+      </div>
+
+      <!-- Candidate 2 -->
+      <div class="candidate-card" onclick="selectCandidate(this, 'Lim Shu Ying', 'Democratic Alliance Party')" id="c2">
+        <div class="candidate-party-bar" style="background:#1565c0;"></div>
+        <div class="candidate-inner">
+          <div class="party-logo" style="background:#1565c0;">DAP</div>
+          <div class="candidate-avatar">👩</div>
+          <div class="candidate-info">
+            <div class="candidate-name">Lim Shu Ying</div>
+            <div class="candidate-party-name">Democratic Alliance Party (DAP)</div>
+          </div>
+        </div>
+        <div class="selection-box">
+          <div class="selection-x">✕</div>
+        </div>
+      </div>
+
+      <!-- Candidate 3 -->
+      <div class="candidate-card" onclick="selectCandidate(this, 'Rajesh s/o Kumar', 'Citizens United Front')" id="c3">
+        <div class="candidate-party-bar" style="background:#e67e00;"></div>
+        <div class="candidate-inner">
+          <div class="party-logo" style="background:#e67e00;">CUF</div>
+          <div class="candidate-avatar">👨‍💼</div>
+          <div class="candidate-info">
+            <div class="candidate-name">Rajesh s/o Kumar</div>
+            <div class="candidate-party-name">Citizens United Front (CUF)</div>
+          </div>
+        </div>
+        <div class="selection-box">
+          <div class="selection-x">✕</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Sticky Submit Bar -->
+  <div class="sticky-bar" id="stickyBar">
+    <div class="sticky-bar-inner">
+      <div>
+        <div class="sticky-selection-label">Your selection</div>
+        <div class="sticky-selection-value" id="stickyLabel">No candidate selected</div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-secondary" onclick="showPage('p2')" style="padding:12px 20px;">← Back</button>
+        <button class="btn btn-primary" id="submitBtn" onclick="submitVote()" disabled style="padding:12px 28px; opacity:0.5; cursor:not-allowed;">
+          Review &amp; Submit →
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══════════ PAGE 4: CONFIRMATION ══════════ -->
+<div class="page" id="p4">
+
+  <div class="progress-steps mb-32">
+    <div class="step done"><div class="step-circle">✓</div><div class="step-label">Dashboard</div></div>
+    <div class="step done"><div class="step-circle">✓</div><div class="step-label">Security Check</div></div>
+    <div class="step done"><div class="step-circle">✓</div><div class="step-label">Cast Vote</div></div>
+    <div class="step active"><div class="step-circle">4</div><div class="step-label">Confirmation</div></div>
+  </div>
+
+  <div class="confirmation-wrap">
+
+    <div class="success-icon">✅</div>
+    <h1 class="success-title">Vote Submitted</h1>
+    <p class="success-sub">
+      Your digital ballot for <strong>Pasir Ris North SMC</strong> has been securely recorded.<br>
+      Your identity has been decoupled from your selection.
+    </p>
+
+    <!-- Receipt Meta -->
+    <div class="receipt-meta">
+      <div class="meta-item">
+        <div class="meta-label">Submitted At</div>
+        <div class="meta-value" id="submitTime">—</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Constituency</div>
+        <div class="meta-value">Pasir Ris North SMC</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Ballot Status</div>
+        <div class="meta-value" style="color:var(--success);">✓ Recorded</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-label">Override Status</div>
+        <div class="meta-value">Digital (Final)</div>
+      </div>
+    </div>
+
+    <!-- Audit Receipt -->
+    <div class="audit-receipt">
+      <div class="receipt-label">Audit Transaction Hash (SHA-256)</div>
+      <div class="receipt-hash" id="txHash">—</div>
+      <div class="receipt-footer">
+        <span>Verify on the public ledger at audit.elections.gov.sg</span>
+        <button class="copy-btn" id="copyBtn" onclick="copyHash()">📋 Copy Hash</button>
+      </div>
+    </div>
+
+    <p style="font-size:12px; color:var(--muted); margin-bottom:24px; line-height:1.7;">
+      Keep this hash as your personal audit receipt. You can verify your vote was counted — without revealing your choice — using the public Election Commission ledger.
+    </p>
+
+    <button class="btn btn-success btn-lg" onclick="returnHome()">
+      Return to Dashboard
+    </button>
+    <p style="font-size:12px; color:var(--muted); margin-top:10px;" id="redirectMsg">
+      Automatically returning to dashboard in <span id="countdown">5</span>s…
+    </p>
+
+  </div>
+</div>
+
+</main>
+
+<!-- Footer -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-gov">
+      <div class="footer-gov-logo">GOV.SG</div>
+      <div>
+        <strong>Elections Department Singapore</strong>
+        <p>A statutory board under the Prime Minister's Office</p>
+      </div>
+    </div>
+    <div class="footer-links">
+      <a href="#">Privacy Statement</a>
+      <span class="footer-sep"></span>
+      <a href="#">Terms of Use</a>
+      <span class="footer-sep"></span>
+      <a href="#">Vulnerability Disclosure Policy</a>
+      <span class="footer-sep"></span>
+      <a href="#">Report Vulnerability</a>
+      <span class="footer-sep"></span>
+      <a href="#">Contact Us</a>
+      <span class="footer-sep"></span>
+      <a href="#">Sitemap</a>
+      <span class="footer-sep"></span>
+      <a href="#">Rate this page</a>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2025 Elections Department Singapore. Last updated: 1 May 2025.</span>
+      <span>Built on Singapore Government Design System (SGDS)</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // ── Page navigation ────────────────────────────────
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ── Masthead ───────────────────────────────────────
+  function toggleMasthead(el) {
+    el.classList.toggle('open');
+    document.getElementById('mastheadExpand').classList.toggle('open');
+  }
+
+  // ── Map ────────────────────────────────────────────
+  let mapInit = false;
+
+  function toggleMap() {
+    const sec = document.getElementById('mapSection');
+    const faq = document.getElementById('faqSection');
+    faq.style.display = 'none';
+    const open = sec.classList.toggle('open');
+    if (open && !mapInit) {
+      mapInit = true;
+      setTimeout(() => {
+        const map = L.map('pollingMap').setView([1.3725, 103.9530], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        const icon = L.divIcon({
+          className: '',
+          html: '<div style="background:#F4333D;color:white;border-radius:50% 50% 50% 0;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;transform:rotate(-45deg);border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3)"><span style="transform:rotate(45deg)">🏫</span></div>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 34]
+        });
+        L.marker([1.3725, 103.9530], { icon })
+          .addTo(map)
+          .bindPopup('<strong>Pasir Ris Primary School</strong><br>120 Pasir Ris St 11<br><em>Your Polling Station</em>')
+          .openPopup();
+      }, 100);
+    }
+  }
+
+  function toggleFaq() {
+    const faq = document.getElementById('faqSection');
+    const map = document.getElementById('mapSection');
+    map.classList.remove('open');
+    faq.style.display = faq.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function toggleFaqItem(btn) {
+    btn.parentElement.classList.toggle('open');
+  }
+
+  // ── Security page ──────────────────────────────────
+  function goToSecurity() {
+    showPage('p2');
+    startTimer();
+  }
+
+  // ── Countdown timer ────────────────────────────────
+  let timerInterval;
+  let timeLeft = 3 * 3600 + 59 * 60 + 42;
+
+  function startTimer() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (timeLeft <= 0) { clearInterval(timerInterval); return; }
+      timeLeft--;
+      const h = String(Math.floor(timeLeft / 3600)).padStart(2, '0');
+      const m = String(Math.floor((timeLeft % 3600) / 60)).padStart(2, '0');
+      const s = String(timeLeft % 60).padStart(2, '0');
+      document.getElementById('timerH').textContent = h;
+      document.getElementById('timerM').textContent = m;
+      document.getElementById('timerS').textContent = s;
+    }, 1000);
+  }
+
+  // ── Ballot selection ───────────────────────────────
+  let selectedCandidate = null;
+
+  function selectCandidate(card, name, party) {
+    document.querySelectorAll('.candidate-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+    selectedCandidate = { name, party, el: card };
+    document.getElementById('stickyLabel').textContent = name + ' — ' + party;
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.style.cursor = 'pointer';
+  }
+
+  // ── Submit vote ────────────────────────────────────
+  function submitVote() {
+    if (!selectedCandidate) return;
+
+    // Generate transaction hash
+    const chars = '0123456789abcdef';
+    let hash = '0x';
+    for (let i = 0; i < 64; i++) hash += chars[Math.floor(Math.random() * 16)];
+
+    document.getElementById('txHash').textContent = hash;
+
+    // Timestamp
+    const now = new Date();
+    document.getElementById('submitTime').textContent = now.toLocaleTimeString('en-SG', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+    });
+
+    showPage('p4');
+
+    // Toast
+    showToast();
+
+    // Auto-redirect countdown
+    let count = 5;
+    const cdEl = document.getElementById('countdown');
+    const intv = setInterval(() => {
+      count--;
+      cdEl.textContent = count;
+      if (count <= 0) {
+        clearInterval(intv);
+        returnHome();
+      }
+    }, 1000);
+  }
+
+  function returnHome() {
+    // Update dashboard status
+    document.getElementById('mainStatusBadge').outerHTML =
+      '<span class="status-badge submitted" id="mainStatusBadge">✓ Digital Ballot Submitted</span>';
+    document.getElementById('idCardStatus').textContent = 'Digital Ballot Submitted ✓';
+    document.getElementById('idCardStatusBadgeInner').textContent = '✅ Ballot Cast';
+    document.getElementById('castBallotBtn').textContent = '🔁 Re-submit Ballot';
+    document.getElementById('castBallotBtn').style.background = '#555';
+    document.getElementById('castBallotBtn').style.boxShadow = 'none';
+
+    showPage('p1');
+    document.getElementById('redirectMsg').style.display = 'none';
+  }
+
+  // ── Toast ──────────────────────────────────────────
+  function showToast() {
+    const toast = document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 4000);
+  }
+
+  // ── Copy hash ──────────────────────────────────────
+  function copyHash() {
+    const hash = document.getElementById('txHash').textContent;
+    navigator.clipboard.writeText(hash).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = '✅ Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = '📋 Copy Hash';
+        btn.classList.remove('copied');
+      }, 2500);
+    });
+  }
+</script>
+</body>
+</html>
